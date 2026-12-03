@@ -330,6 +330,21 @@ export const DEFAULT_HOSTS: PredefinedHostMeta[] = [
       notifyFor: 'div.mx-auto',
     },
   },
+  {
+    id: 'bunpro-stories-parser',
+    name: 'Bunpro Stories Parser',
+    description: 'Parses Bunpro story chapters',
+    host: '*://bunpro.jp/stories/*',
+    auto: true,
+    optOut: true,
+    allFrames: false,
+    custom: 'BunproStoriesParser',
+    parseVisibleObserver: true,
+    addedObserver: {
+      notifyFor: "[id^='story-block-'] p",
+      checkNested: 'div, section, main',
+    },
+  },
 
   {
     id: 'readest-parser',

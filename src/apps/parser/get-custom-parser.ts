@@ -2,6 +2,7 @@ import { debug } from '@shared/debug';
 import { HostMeta, PredefinedHostMeta } from '@shared/host-meta/types';
 import { BaseParser } from './base.parser';
 import { AozoraParser } from './custom-parsers/aozora.parser';
+import { BunproStoriesParser } from './custom-parsers/bunpro-stories.parser';
 import { BunproParser } from './custom-parsers/bunpro.parser';
 import { ExStaticParser } from './custom-parsers/ex-static.parser';
 import { ManatanMangaParser } from './custom-parsers/manatan-manga.parser';
@@ -22,6 +23,7 @@ export const getCustomParser = (
   > = {
     AozoraParser,
     BunproParser,
+    BunproStoriesParser,
     ManatanMangaParser,
     MokuroParser,
     MokuroLegacyParser,

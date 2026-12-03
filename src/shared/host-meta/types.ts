@@ -33,6 +33,7 @@ export type PredefinedHostMeta = AdditionalHostMeta & {
   custom?:
     | 'AozoraParser'
     | 'BunproParser'
+    | 'BunproStoriesParser'
     | 'MokuroParser'
     | 'MokuroLegacyParser'
     | 'ReadwokParser'
