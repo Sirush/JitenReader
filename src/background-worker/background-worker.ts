@@ -10,7 +10,7 @@ import { CLIPBOARD_READER_COMMAND } from '@shared/extension/clipboard-reader-tab
 import { openOptionsPage } from '@shared/extension/open-options-page';
 import { openView } from '@shared/extension/open-view';
 import { runtime } from '@shared/extension/runtime';
-import { clearRejectedApiToken } from '@shared/jiten/request-by-url';
+import { clearRejectedApiToken, isApiTokenRejected } from '@shared/jiten/request-by-url';
 import { OpenReaderModeCommand } from '@shared/messages/foreground/open-reader-mode.command';
 import { ParsePageCommand } from '@shared/messages/foreground/parse-page.command';
 import { ParseSelectionCommand } from '@shared/messages/foreground/parse-selection.command';
@@ -138,7 +138,10 @@ runtime.onMessage.addListener(
         `${baseUrl}/api/tts/word/${message.wordId}/${message.readingIndex}` +
         `?voice=${encodeURIComponent(message.voice ?? 'female')}`;
 
-      const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+      const apiKey = await getConfiguration('jitenApiKey');
+      const headers: Record<string, string> =
+        apiKey?.length && !(await isApiTokenRejected()) ? { Authorization: `ApiKey ${apiKey}` } : {};
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
 
       if (!response.ok) {
         throw new Error(`TTS request failed: ${response.status}`);
