@@ -7,6 +7,7 @@ export const transformManifest = (content, env) => {
 
   if (env.firefox) {
     delete manifest.minimum_chrome_version;
+    manifest.permissions = manifest.permissions.filter((permission) => permission !== 'offscreen');
 
     Object.assign(manifest, {
       background: {
@@ -15,7 +16,7 @@ export const transformManifest = (content, env) => {
       browser_specific_settings: {
         gecko: {
           id: 'reader@jiten.moe',
-          strict_min_version: '126.0',
+          strict_min_version: env.youtubeTranscription ? '128.0' : '126.0',
           data_collection_permissions: {
             required: ['websiteContent'],
             optional: []

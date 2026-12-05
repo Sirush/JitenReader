@@ -1,3 +1,4 @@
+import { optionalBackgroundHandlers, startOptionalBackground } from '@optional/background';
 import { getConfiguration, invalidateProfileCache } from '@shared/configuration/get-configuration';
 import { migrateToProfiles } from '@shared/configuration/migrate-to-profiles';
 import {
@@ -87,6 +88,7 @@ const handlerCollection = new BackgroundCommandHandlerCollection(
   openClipboardReaderCommandHandler,
   updateBadgeCommandHandler,
   fetchPdfCommandHandler,
+  ...optionalBackgroundHandlers,
 );
 
 handlerCollection.listen();
@@ -140,7 +142,9 @@ runtime.onMessage.addListener(
 
       const apiKey = await getConfiguration('jitenApiKey');
       const headers: Record<string, string> =
-        apiKey?.length && !(await isApiTokenRejected()) ? { Authorization: `ApiKey ${apiKey}` } : {};
+        apiKey?.length && !(await isApiTokenRejected())
+          ? { Authorization: `ApiKey ${apiKey}` }
+          : {};
       const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
 
       if (!response.ok) {
@@ -237,3 +241,5 @@ if (!isMobile) {
     (info, { id }) => new OpenReaderModeCommand(info.selectionText).send(id!),
   );
 }
+
+startOptionalBackground();

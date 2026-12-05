@@ -1,3 +1,4 @@
+import { optionalFeatures } from '@optional/definitions';
 import { Feature } from './types';
 
 export const CRUNCHYROLL: Feature = {
@@ -18,4 +19,4 @@ export const READER_MODE: Feature = {
   allFrames: false,
 };
 
-export const FEATURES: Feature[] = [CRUNCHYROLL, READER_MODE];
+export const FEATURES: Feature[] = [CRUNCHYROLL, READER_MODE, ...optionalFeatures];

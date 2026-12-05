@@ -1,3 +1,4 @@
+import { optionalFeatureImplementations } from '@optional/foreground';
 import { getConfiguration } from '@shared/configuration/get-configuration';
 import { CRUNCHYROLL, READER_MODE } from '@shared/features/features';
 import { Feature, FeatureImplementation } from '@shared/features/types';
@@ -11,6 +12,7 @@ export async function getFeatures(): Promise<FeatureImplementation[]> {
   const features: Record<string, [Feature, new () => FeatureImplementation]> = {
     [CRUNCHYROLL.id]: [CRUNCHYROLL, CrunchyrollFeature],
     [READER_MODE.id]: [READER_MODE, ReaderModeFeature],
+    ...optionalFeatureImplementations,
   };
   const active: FeatureImplementation[] = [];
 

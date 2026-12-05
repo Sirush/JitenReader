@@ -13,7 +13,10 @@
     "baseUrl": "./",
     "paths": {
       "@shared/*": ["src/shared/*"],
-      "@styles/*": ["src/styles/*"]
+      "@styles/*": ["src/styles/*"],
+      "@optional/*": ["src/optional/youtube-transcription/*"],
+      "googlevideo/shared-types": ["node_modules/googlevideo/dist/src/types/shared"],
+      "googlevideo/*": ["node_modules/googlevideo/dist/src/exports/*"]
     }
   },
   "include": ["src/**/*", "changelog/**/*"]

@@ -3,7 +3,7 @@ import { zip } from 'zip-a-folder';
 import { rimrafSync } from 'rimraf';
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 
-import { transformManifest } from './transform-manifest.mjs';
+import { checkChromeBundle } from './check-chrome-bundle.mjs';
 
 const NOTE_FOR_REVIEWERS = `# Notes for reviewers
 
@@ -22,8 +22,15 @@ npm 10.9.2
 npm i
 
 # Build production Firefox version of the extension to packages/jiten.reader-firefox.xpi
-npm run build firefox
-\`\`\``;
+npm run pack firefox
+\`\`\`
+
+## YouTube transcription
+
+The Firefox build includes a feature the Chrome build does not: \`src/optional/youtube-transcription/\`.
+\`scripts/webpack.mjs\` points the \`@optional\` alias at that folder for Firefox and at
+\`src/optional/youtube-transcription-stub/\` otherwise. \`npm run build firefox -- --no-youtube-transcription\`
+builds Firefox without it.`;
 
 const fileName = 'jiten.reader';
 const source = fileName;
@@ -63,7 +70,13 @@ const noTarget = !isFirefox && !isChrome;
 const buildFirefox = isFirefox || (isPack && noTarget);
 const buildChrome = isChrome || (isPack ? noTarget : !isFirefox);
 
-const webpackArgs = ['webpack', '--config', 'scripts/webpack.mjs'];
+const withoutYoutubeTranscription = args.includes('--no-youtube-transcription');
+
+if (args.includes('--youtube-transcription') && (!buildFirefox || withoutYoutubeTranscription)) {
+  console.error('YouTube transcription can only be built for Firefox');
+
+  process.exit(1);
+}
 
 if (isWatch && (isPack || isFirefoxSubmission)) {
   console.error('Cannot watch and pack at the same time');
@@ -71,29 +84,36 @@ if (isWatch && (isPack || isFirefoxSubmission)) {
   process.exit(1);
 }
 
-if (isWatch) {
-  webpackArgs.push('--watch');
+if (!isPack && buildFirefox && buildChrome) {
+  console.error('Cannot build for multiple targets at the same time');
+
+  process.exit(1);
 }
 
-if (!isPack) {
-  let targets = 0;
+const webpackEnv = {
+  chrome: ['--env', 'chrome'],
+  firefox: ['--env', 'firefox', ...(withoutYoutubeTranscription ? [] : ['--env', 'youtubeTranscription'])],
+};
 
-  if (buildFirefox) {
-    targets++;
-    webpackArgs.push('--env', 'firefox');
+const build = async (target) => {
+  const webpackArgs = ['webpack', '--config', 'scripts/webpack.mjs', ...webpackEnv[target]];
+
+  if (isWatch) {
+    webpackArgs.push('--watch');
   }
 
-  if (buildChrome) {
-    targets++;
-    webpackArgs.push('--env', 'chrome');
-  }
+  await runCommand('npx', webpackArgs);
 
-  if (targets > 1) {
-    console.error('Cannot build for multiple targets at the same time');
+  if (target === 'chrome') {
+    try {
+      checkChromeBundle(source);
+    } catch (error) {
+      console.error(error.message);
 
-    process.exit(1);
+      process.exit(1);
+    }
   }
-}
+};
 
 console.log('Cleaning project...');
 rimrafSync(dist);
@@ -102,41 +122,34 @@ rimrafSync('submission');
 console.log(`${isWatch ? 'Watching' : 'Building'} project...`, {
   Chrome: buildChrome,
   Firefox: buildFirefox,
+  'YouTube transcription': buildFirefox && !withoutYoutubeTranscription,
 });
 
-await runCommand('npx', webpackArgs);
-
-if (isWatch) {
-  process.exit(0);
-}
-console.log('Project built successfully!');
-
 if (!isPack) {
+  await build(buildFirefox ? 'firefox' : 'chrome');
+
+  console.log('Project built successfully!');
+
   process.exit(0);
 }
 
 console.log('Creating dist directory...');
 mkdirSync(dist);
 
-console.log('Packaging project...');
-copyFileSync(`${source}/LICENSE.md`, `${dist}/LICENSE.md`);
-
-const manifest = readFileSync(`${source}/manifest.json`, 'utf8');
-
-if (isChrome || noTarget) {
+if (buildChrome) {
   console.log('Packaging project for chrome...');
+  await build('chrome');
   await zip(source, `${dist}/${fileName}-chromium.zip`);
 }
 
-if (isFirefox || noTarget) {
+if (buildFirefox) {
   console.log('Packaging project for firefox...');
-
-  const firefoxManifest = transformManifest(manifest, { firefox: true });
-  writeFileSync(`${source}/manifest.json`, firefoxManifest);
-
+  await build('firefox');
   await zip(source, `${dist}/${fileName}-firefox.xpi`);
   await createReleaseNotes();
 }
+
+copyFileSync(`${source}/LICENSE.md`, `${dist}/LICENSE.md`);
 
 if (isFirefoxSubmission) {
   console.log('Packaging project for firefox submission...');

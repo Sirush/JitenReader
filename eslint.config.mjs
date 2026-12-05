@@ -17,6 +17,11 @@ const compat = new FlatCompat({
   allConfig: js.configs.all,
 });
 
+const optionalImportPattern = {
+  group: ['**/optional/**/*', '@optional/*/**'],
+  message: 'Optional code is only reachable through the seam files of @optional.',
+};
+
 const noRestrictedImportsPatterns = [
   {
     group: ['src/**/*'],
@@ -30,7 +35,15 @@ const noRestrictedImportsPatterns = [
     group: ['**/apps/**/*', '**/background-worker/**/*', '**/views/**/*'],
     message: 'This import hints to a missscoped module.',
   },
+  optionalImportPattern,
 ];
+
+const backgroundOnlyApisPattern = {
+  group: ['@shared/anki/**/*', '@shared/jiten/**/*'],
+  allowImportNamePattern: '^[A-Z]',
+  caseSensitive: true,
+  message: 'Only use those APIs in background context.',
+};
 
 export default [
   {
@@ -241,12 +254,38 @@ export default [
         {
           patterns: [
             ...noRestrictedImportsPatterns,
+            backgroundOnlyApisPattern,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/optional/**/*.ts'],
+    ignores: ['src/optional/*/background.ts', 'src/optional/*/background/**/*.ts', 'src/optional/*.types.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [...noRestrictedImportsPatterns, backgroundOnlyApisPattern],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/optional/*/background.ts', 'src/optional/*/background/**/*.ts', 'src/optional/*.types.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            noRestrictedImportsPatterns[0],
+            noRestrictedImportsPatterns[1],
             {
-              group: ['@shared/anki/**/*', '@shared/jiten/**/*'],
-              allowImportNamePattern: '^[A-Z]',
-              caseSensitive: true,
-              message: 'Only use those APIs in background context.',
+              group: ['**/apps/**/*', '**/views/**/*'],
+              message: 'This import hints to a missscoped module.',
             },
+            optionalImportPattern,
           ],
         },
       ],

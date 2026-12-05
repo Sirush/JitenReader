@@ -70,6 +70,7 @@
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
+    "googlevideo": "5.1.0",
     "pdfjs-dist": "^4.10.38"
   }
 }

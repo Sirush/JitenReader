@@ -8,4 +8,5 @@ export interface Feature {
   description: string;
   host: string | string[];
   allFrames: boolean;
+  requiresJitenPlus?: boolean;
 }

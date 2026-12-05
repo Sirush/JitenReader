@@ -32,9 +32,30 @@ const styles = globSync(['src/styles/*.scss', 'src/views/**/*.scss']).reduce((cu
   });
 }, {});
 
+const optionalEntries = (env) =>
+  env.youtubeTranscription
+    ? globSync('src/optional/youtube-transcription/entries/*.ts').reduce((curr, item) => {
+        const fileName = './' + item.replaceAll('\\', '/');
+        const name = fileName.split('/').pop().split('.').shift();
+
+        return Object.assign(curr, { [name]: { import: fileName, filename: `js/${name}.js` } });
+      }, {})
+    : {};
+
+const optionalDirectory = (env) =>
+  resolve(__dirname, `../src/optional/youtube-transcription${env.youtubeTranscription ? '' : '-stub'}`);
+
+const assertValidEnv = (env) => {
+  if (env.youtubeTranscription && !env.firefox) {
+    throw new Error('youtubeTranscription can only be built for Firefox');
+  }
+
+  return env;
+};
+
 export default (env = {}) => ({
   mode: 'none',
-  entry: { ...scripts, ...styles },
+  entry: { ...scripts, ...styles, ...optionalEntries(assertValidEnv(env)) },
   resolve: {
     extensions: ['.tsx', '.ts', '.js', '.json'],
     extensionAlias: {
@@ -45,6 +66,7 @@ export default (env = {}) => ({
     alias: {
       '@shared': resolve(__dirname, '../src/shared'),
       '@styles': resolve(__dirname, '../src/styles'),
+      '@optional': optionalDirectory(env),
     },
   },
   plugins: [

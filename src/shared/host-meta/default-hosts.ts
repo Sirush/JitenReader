@@ -1,3 +1,4 @@
+import { optionalHosts } from '@optional/definitions';
 import { PredefinedHostMeta } from './types';
 
 export const DEFAULT_HOSTS: PredefinedHostMeta[] = [
@@ -400,4 +401,5 @@ export const DEFAULT_HOSTS: PredefinedHostMeta[] = [
       checkNested: '.result.vocabulary',
     },
   },
+  ...optionalHosts,
 ];
