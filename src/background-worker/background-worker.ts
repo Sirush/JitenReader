@@ -16,6 +16,7 @@ import { OpenReaderModeCommand } from '@shared/messages/foreground/open-reader-m
 import { ParsePageCommand } from '@shared/messages/foreground/parse-page.command';
 import { ParseSelectionCommand } from '@shared/messages/foreground/parse-selection.command';
 import { onBroadcastMessage } from '@shared/messages/receiving/on-broadcast-message';
+import { playAudio, stopAudio } from '@shared/tts/audio';
 import { DEFAULT_WORD_STYLE_CONFIG } from '@shared/word-style/themes';
 import { AddToStudyDeckCommandHandler } from './jiten-card-actions/add-to-study-deck-command.handler';
 import { BatchReviewCommandHandler } from './jiten-card-actions/batch-review-command.handler';
@@ -124,9 +125,13 @@ runtime.onMessage.addListener(
     sendResponse: (response: unknown) => void,
   ) => {
     if (message.type === 'stopTts') {
-      void runtime.sendMessage({ type: 'stopTtsAudio' });
+      if (chrome.runtime.ContextType.OFFSCREEN_DOCUMENT !== undefined) {
+        void runtime.sendMessage({ type: 'stopTtsAudio' });
 
-      return false;
+        return false;
+      } else {
+        stopAudio();
+      }
     }
 
     if (message.type !== 'playTts') {
@@ -152,11 +157,18 @@ runtime.onMessage.addListener(
       }
 
       const buffer = await response.arrayBuffer();
-      const data = Array.from(new Uint8Array(buffer));
 
-      await ensureOffscreenDocument();
+      if (chrome.runtime.ContextType.OFFSCREEN_DOCUMENT !== undefined) {
+        await ensureOffscreenDocument();
+        const data = Array.from(new Uint8Array(buffer));
 
-      return runtime.sendMessage({ type: 'playTtsAudio', data });
+        return runtime.sendMessage({ type: 'playTtsAudio', data });
+      } else {
+        // Offscreen document is not supported, try playing audio directly in background script.
+        await playAudio(buffer);
+
+        return { ok: true };
+      }
     })()
       .then((result) => sendResponse(result))
       .catch((err: Error) => sendResponse({ ok: false, error: err.message }));
