@@ -1,14 +1,9 @@
-let currentAudio: HTMLAudioElement | undefined;
+import { playAudio, stopAudio } from '@shared/tts/audio';
 
 chrome.runtime.onMessage.addListener(
   (message: { type?: string; data?: number[] }, _sender, sendResponse) => {
     if (message.type !== 'playTtsAudio') {
       return false;
-    }
-
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio = undefined;
     }
 
     if (!message.data?.length) {
@@ -17,23 +12,7 @@ chrome.runtime.onMessage.addListener(
       return false;
     }
 
-    const blob = new Blob([new Uint8Array(message.data)]);
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-
-    currentAudio = audio;
-
-    audio.addEventListener(
-      'ended',
-      () => {
-        URL.revokeObjectURL(url);
-        currentAudio = undefined;
-      },
-      { once: true },
-    );
-
-    audio
-      .play()
+    playAudio(new Uint8Array(message.data))
       .then(() => sendResponse({ ok: true }))
       .catch((e: Error) => sendResponse({ ok: false, error: e.message }));
 
@@ -42,8 +21,7 @@ chrome.runtime.onMessage.addListener(
 );
 
 chrome.runtime.onMessage.addListener((message: { type?: string }) => {
-  if (message.type === 'stopTtsAudio' && currentAudio) {
-    currentAudio.pause();
-    currentAudio = undefined;
+  if (message.type === 'stopTtsAudio') {
+    stopAudio();
   }
 });
