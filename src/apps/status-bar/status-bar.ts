@@ -8,10 +8,11 @@ import { UpdateBadgeCommand } from '@shared/messages/background/update-badge.com
 import { ConfigurationUpdatedCommand } from '@shared/messages/broadcast/configuration-updated.command';
 import { onBroadcastMessage } from '@shared/messages/receiving/on-broadcast-message';
 import { getThemeCssVars } from '@shared/theme/get-theme-css-vars';
+import { onFrameEvent } from '../integration/frames';
 import {
   calculateCoverage,
   calculateCoverageFromDOM,
-  calculateStatsFromRegistry,
+  calculateStats,
   calculateUniqueCoverage,
   calculateUniqueYoungCoverage,
   calculateYoungCoverage,
@@ -192,22 +193,25 @@ export class StatusBar {
   }
 
   public recalculateStats(): void {
-    this._stats = calculateStatsFromRegistry();
+    this._stats = calculateStats();
     const coverage = calculateCoverageFromDOM();
 
+    const hadContent = this._hasContent;
+
+    this._hasContent = this._stats.total > 0;
     this.updateStatsDisplay(coverage);
 
-    const isInitialLoad = !this._hasContent && this._stats.total > 0;
+    if (this._hasContent === hadContent) {
+      return;
+    }
 
-    if (isInitialLoad) {
-      this._hasContent = true;
-
-      if (this._enabled) {
-        if (this._autoHide) {
-          this.hide();
-        } else {
-          this.show();
-        }
+    if (!this._hasContent) {
+      this.hide();
+    } else if (this._enabled) {
+      if (this._autoHide) {
+        this.hide();
+      } else {
+        this.show();
       }
     }
   }
@@ -345,6 +349,9 @@ export class StatusBar {
 
   private setupEventListeners(): void {
     onBroadcastMessage('configurationUpdated', () => void this.applyConfiguration());
+
+    onFrameEvent('jiten-frame-stats-changed', () => this.recalculateStats());
+    onFrameEvent('jiten-frame-toggle-status-bar', () => this.toggle());
   }
 
   private onMouseEnter(): void {

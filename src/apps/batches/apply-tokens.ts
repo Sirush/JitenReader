@@ -13,7 +13,7 @@ export const applyTokens = (fragments: Fragment[], tokens: JitenToken[]): void =
     clearTimeout(statsUpdateTimeout);
   }
   statsUpdateTimeout = window.setTimeout(() => {
-    Registry.statusBar?.recalculateStats();
+    Registry.recalculateStats();
     statsUpdateTimeout = undefined;
   }, 100);
 };

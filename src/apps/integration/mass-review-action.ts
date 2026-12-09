@@ -6,12 +6,14 @@ import { BatchReviewItem, JitenCard, JitenCardState } from '@shared/jiten/types'
 import { BatchReviewCommand } from '@shared/messages/background/batch-review.command';
 import { onBroadcastMessage } from '@shared/messages/receiving/on-broadcast-message';
 import { clearPendingHighlight, flashElements, setPendingHighlight } from './flash-words';
+import { getReadestWords } from './frames';
 import { KeybindManager } from './keybind-manager';
 import { Registry } from './registry';
 import { ReviewCooldown } from './review-cooldown';
 import { showConfirmDialog, showTransientMessage } from './transient-message';
 
-type Candidate = { element: Element; card: JitenCard };
+type ReviewCard = Pick<JitenCard, 'wordId' | 'readingIndex' | 'cardState'>;
+type Candidate = { element: Element; card: ReviewCard };
 
 const CONFIRM_WINDOW_MS = 1250;
 // A second press sooner than this after the first is treated as accidental (key
@@ -93,7 +95,7 @@ export class MassReviewAction {
       return false;
     }
 
-    return document.querySelector('.jiten-word[wordId][readingIndex]') !== null;
+    return MassReviewAction.getWords().length > 0;
   }
 
   private async onKeybind(): Promise<void> {
@@ -163,14 +165,10 @@ export class MassReviewAction {
     const seen = new Set<string>();
     const candidates: Candidate[] = [];
 
-    const elements = document.querySelectorAll('.jiten-word[wordId][readingIndex]');
+    const elements = await MassReviewAction.filterVisible(MassReviewAction.getWords());
 
     for (const element of elements) {
-      if (!MassReviewAction.isInViewport(element)) {
-        continue;
-      }
-
-      const card = Registry.getCardFromElement(element);
+      const card = MassReviewAction.getCard(element);
 
       if (!card) {
         continue;
@@ -193,7 +191,7 @@ export class MassReviewAction {
     return candidates;
   }
 
-  private shouldReview(card: JitenCard): boolean {
+  private shouldReview(card: ReviewCard): boolean {
     const states = card.cardState;
 
     if (
@@ -281,19 +279,43 @@ export class MassReviewAction {
     return [...first.modifiers, first.key || first.code].join(' + ');
   }
 
-  private static isInViewport(element: Element): boolean {
-    const rect = element.getBoundingClientRect();
+  private static getWords(): Element[] {
+    return [...document.querySelectorAll('.jiten-word'), ...getReadestWords()].filter((element) =>
+      element.matches('[wordId][readingIndex]'),
+    );
+  }
 
-    if (rect.width === 0 && rect.height === 0) {
-      return false;
+  /** Cards of words inside Readest's frames are unknown to this frame, so their state comes from the element. */
+  private static getCard(element: Element): ReviewCard | undefined {
+    if (element.ownerDocument === document) {
+      return Registry.getCardFromElement(element);
     }
 
-    const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
-    const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+    return {
+      wordId: Number(element.getAttribute('wordId')),
+      readingIndex: Number(element.getAttribute('readingIndex')),
+      cardState: Object.values(JitenCardState).filter((state) => element.classList.contains(state)),
+    };
+  }
 
-    return (
-      rect.bottom > 0 && rect.right > 0 && rect.top < viewportHeight && rect.left < viewportWidth
-    );
+  /** Uses an observer as it also clips to parent frames, whose visible part a frame's own viewport size ignores. */
+  private static filterVisible(elements: Element[]): Promise<Element[]> {
+    if (elements.length === 0) {
+      return Promise.resolve([]);
+    }
+
+    return new Promise((resolve) => {
+      const observer = new IntersectionObserver((entries) => {
+        observer.disconnect();
+        resolve(
+          entries
+            .filter(({ intersectionRatio }) => intersectionRatio > 0)
+            .map(({ target }) => target),
+        );
+      });
+
+      elements.forEach((element) => observer.observe(element));
+    });
   }
 
   private static pluralise(count: number): string {

@@ -9,6 +9,7 @@ import { LookupTextCommand } from '@shared/messages/background/lookup-text.comma
 import { onBroadcastMessage } from '@shared/messages/receiving/on-broadcast-message';
 import { receiveBackgroundMessage } from '@shared/messages/receiving/receive-background-message';
 import { getFeatures } from './features/get-features';
+import { notifyMainFrame, onFrameEvent } from './integration/frames';
 import { KeybindManager } from './integration/keybind-manager';
 import { MassReviewAction } from './integration/mass-review-action';
 import { NoFocusTrigger } from './integration/no-focus-trigger';
@@ -24,7 +25,11 @@ import { applyWordStyles } from './text-highlighter/apply-word-styles';
 
 export class AJB {
   private _lookupKeyManager = new KeybindManager(['lookupSelectionKey']);
-  private _statusBarKeyManager = new KeybindManager(['toggleStatusBarKey']);
+  private _statusBarKeyManager = new KeybindManager(
+    ['toggleStatusBarKey'],
+    undefined,
+    () => Registry.isMainFrame || Registry.getAllCards().size > 0,
+  );
   private _massReviewAction = new MassReviewAction();
   private _lastUrl = location.href;
   private _lastMetaKey = '';
@@ -54,20 +59,31 @@ export class AJB {
 
     if (Registry.isMainFrame) {
       Registry.statusBar = new StatusBar();
-      this._statusBarKeyManager.activate();
 
-      Registry.events.on('toggleStatusBarKey', () => {
-        Registry.statusBar?.toggle();
+      onFrameEvent('jiten-frame-session-touched', (key) => {
+        const [wordId, readingIndex] = key.split('/').map(Number);
+
+        Registry.markSessionTouched(wordId, readingIndex);
       });
 
       void this.installReviewButton();
     }
 
+    this._statusBarKeyManager.activate();
+
+    Registry.events.on('toggleStatusBarKey', () => {
+      if (Registry.isMainFrame) {
+        Registry.statusBar?.toggle();
+      } else {
+        notifyMainFrame('jiten-frame-toggle-status-bar');
+      }
+    });
+
     onBroadcastMessage(
       'cardStateUpdated',
       (wordId: number, readingIndex: number, state: JitenCardState[], deckIds: number[]) => {
         Registry.updateCard(wordId, readingIndex, state, deckIds);
-        Registry.statusBar?.recalculateStats();
+        Registry.recalculateStats();
         pageEvents.cardStateChanged(
           wordId,
           readingIndex,

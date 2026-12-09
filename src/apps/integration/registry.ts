@@ -13,6 +13,7 @@ import { SequenceManager } from '../sequence/sequence-manager';
 import { StatusBar } from '../status-bar/status-bar';
 import { TextHighlighterOptions } from '../text-highlighter/types';
 import { EventCollection } from './event-collection';
+import { notifyMainFrame } from './frames';
 import { HostEvaluator } from './host-evaluator';
 import { SentenceManager } from './sentence-manager';
 import { WordEventDelegator } from './word-event-delegator';
@@ -51,8 +52,19 @@ export class Registry {
   // Words the user manually graded or auto-failed this session — excluded from mass review.
   private static readonly sessionTouchedCards = new Set<string>();
 
+  public static recalculateStats(): void {
+    if (this.isMainFrame) {
+      this.statusBar?.recalculateStats();
+    } else {
+      notifyMainFrame('jiten-frame-stats-changed');
+    }
+  }
+
   public static markSessionTouched(wordId: number, readingIndex: number): void {
-    this.sessionTouchedCards.add(`${wordId}/${readingIndex}`);
+    const key = `${wordId}/${readingIndex}`;
+
+    this.sessionTouchedCards.add(key);
+    notifyMainFrame('jiten-frame-session-touched', key);
   }
 
   public static isSessionTouched(wordId: number, readingIndex: number): boolean {

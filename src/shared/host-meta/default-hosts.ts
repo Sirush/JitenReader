@@ -358,7 +358,7 @@ export const DEFAULT_HOSTS: PredefinedHostMeta[] = [
     parseVisibleObserver: true,
     addedObserver: {
       notifyFor: 'p',
-      observeFrom: ['main', 'div'],
+      observeFrom: 'body',
     },
   },
   {

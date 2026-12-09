@@ -43,20 +43,25 @@ export function flashWords(wordId: number, readingIndex: number, kind: FlashKind
 
 const PENDING_CLASS = 'jiten-review-pending';
 
+let pendingElements: Element[] = [];
+
 /**
  * Marks the words a pending mass review would affect with a static highlight, so the user
  * can see exactly what will be marked before confirming.
  */
 export function setPendingHighlight(elements: Iterable<Element>): void {
   clearPendingHighlight();
+  pendingElements = [...elements];
 
-  for (const element of elements) {
+  for (const element of pendingElements) {
     element.classList.add(PENDING_CLASS);
   }
 }
 
 export function clearPendingHighlight(): void {
-  document.querySelectorAll(`.${PENDING_CLASS}`).forEach((element) => {
+  for (const element of pendingElements) {
     element.classList.remove(PENDING_CLASS);
-  });
+  }
+
+  pendingElements = [];
 }

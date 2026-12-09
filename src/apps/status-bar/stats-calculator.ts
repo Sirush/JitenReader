@@ -1,4 +1,5 @@
 import { JitenCardState } from '@shared/jiten/types';
+import { getReadestWords } from '../integration/frames';
 import { Registry } from '../integration/registry';
 import { StatusBarStats } from './types';
 
@@ -11,7 +12,11 @@ export type CoverageStats = {
   uniqueYoung: number;
 };
 
-export function calculateStatsFromRegistry(): StatusBarStats {
+function getWordKey(element: Element): string {
+  return `${element.getAttribute('wordId')}/${element.getAttribute('readingIndex')}`;
+}
+
+export function calculateStats(): StatusBarStats {
   const stats: StatusBarStats = {
     total: 0,
     mastered: 0,
@@ -22,30 +27,42 @@ export function calculateStatsFromRegistry(): StatusBarStats {
     due: 0,
   };
 
-  for (const card of Registry.getAllCards().values()) {
+  const words = new Map<string, string[]>();
+
+  for (const [key, card] of Registry.getAllCards()) {
+    words.set(key, card.cardState);
+  }
+
+  for (const element of getReadestWords()) {
+    if (element.matches('[wordId][readingIndex]')) {
+      words.set(getWordKey(element), Array.from(element.classList));
+    }
+  }
+
+  for (const states of words.values()) {
     stats.total++;
 
-    if (card.cardState.includes(JitenCardState.MATURE)) {
+    if (states.includes(JitenCardState.MATURE)) {
       stats.mature++;
     }
 
-    if (card.cardState.includes(JitenCardState.YOUNG)) {
+    if (states.includes(JitenCardState.YOUNG)) {
       stats.young++;
     }
 
-    if (card.cardState.includes(JitenCardState.BLACKLISTED)) {
+    if (states.includes(JitenCardState.BLACKLISTED)) {
       stats.blacklisted++;
     }
 
-    if (card.cardState.includes(JitenCardState.MASTERED)) {
+    if (states.includes(JitenCardState.MASTERED)) {
       stats.mastered++;
     }
 
-    if (card.cardState.includes(JitenCardState.DUE)) {
+    if (states.includes(JitenCardState.DUE)) {
       stats.due++;
     }
 
-    if (card.cardState.includes(JitenCardState.NEW)) {
+    if (states.includes(JitenCardState.NEW)) {
       stats.new++;
     }
   }
@@ -64,7 +81,7 @@ export function calculateCoverageFromDOM(): CoverageStats {
   };
   const seenWords = new Set<string>();
 
-  const elements = document.querySelectorAll('.jiten-word');
+  const elements = [...document.querySelectorAll('.jiten-word'), ...getReadestWords()];
 
   for (const element of elements) {
     if (element.classList.contains('unparsed') || element.classList.contains('misparsed')) {
@@ -73,9 +90,7 @@ export function calculateCoverageFromDOM(): CoverageStats {
 
     stats.total++;
 
-    const wordId = element.getAttribute('wordId');
-    const readingIndex = element.getAttribute('readingIndex');
-    const key = `${wordId}/${readingIndex}`;
+    const key = getWordKey(element);
     const isUnique = !seenWords.has(key);
 
     if (isUnique) {
