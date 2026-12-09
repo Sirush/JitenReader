@@ -18,7 +18,6 @@ import { ConfigurationUpdatedCommand } from '@shared/messages/broadcast/configur
 import { ProfileSwitchedCommand } from '@shared/messages/broadcast/profile-switched.command';
 import { onBroadcastMessage } from '@shared/messages/receiving/on-broadcast-message';
 import { getThemeCssVars } from '@shared/theme/get-theme-css-vars';
-import { playTts } from '@shared/tts/play-tts';
 import { HTMLFeaturesInputElement } from './elements/html-features-input-element';
 import { HTMLKeybindInputElement } from './elements/html-keybind-input-element';
 import { HTMLMiningInputElement } from './elements/html-mining-input-element';
@@ -27,6 +26,7 @@ import { HTMLParsersInputElement } from './elements/html-parsers-input-element';
 import { HTMLProfileManagerElement } from './elements/html-profile-manager-element';
 import { HTMLProfileSelectorElement } from './elements/html-profile-selector-element';
 import { HTMLReaderThemeInputElement } from './elements/html-reader-theme-input-element';
+import { HTMLTtsVoicesInputElement } from './elements/html-tts-voices-input-element';
 import { HTMLWordStyleEditorElement } from './elements/html-word-style-editor-element';
 
 customElements.define('mining-input', HTMLMiningInputElement);
@@ -36,6 +36,7 @@ customElements.define('keybind-input', HTMLKeybindInputElement);
 customElements.define('parsers-input', HTMLParsersInputElement);
 customElements.define('features-input', HTMLFeaturesInputElement);
 customElements.define('new-state-input', HTMLNewStateInputElement);
+customElements.define('tts-voices-input', HTMLTtsVoicesInputElement);
 customElements.define('profile-manager', HTMLProfileManagerElement);
 customElements.define('word-style-editor', HTMLWordStyleEditorElement);
 
@@ -146,7 +147,7 @@ setupColourPicker('themeAccentColour', 'themeAccentColourText');
 //#region Init Interactions
 
 withElements(
-  'input, textarea, select, keybind-input, parsers-input, features-input, new-state-input, word-style-editor, reader-theme-input',
+  'input, textarea, select, keybind-input, parsers-input, features-input, new-state-input, word-style-editor, reader-theme-input, tts-voices-input',
   (field: HTMLInputElement) => {
     const internal = field.hasAttribute('internal');
     const ignored = ['hidden', 'submit', 'button'];
@@ -316,18 +317,6 @@ withElement('#import-settings', (button) => {
     };
 
     fileInput.click();
-  };
-});
-
-withElement('#ttsTestButton', (button: HTMLInputElement) => {
-  button.onclick = (): void => {
-    const voiceSelect = document.getElementById('ttsVoice') as HTMLSelectElement;
-
-    button.disabled = true;
-
-    void playTts(1002340, 3, voiceSelect.value).finally(() => {
-      button.disabled = false;
-    });
   };
 });
 

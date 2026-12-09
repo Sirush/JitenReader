@@ -11,12 +11,11 @@ import { CLIPBOARD_READER_COMMAND } from '@shared/extension/clipboard-reader-tab
 import { openOptionsPage } from '@shared/extension/open-options-page';
 import { openView } from '@shared/extension/open-view';
 import { runtime } from '@shared/extension/runtime';
-import { clearRejectedApiToken, isApiTokenRejected } from '@shared/jiten/request-by-url';
+import { clearRejectedApiToken } from '@shared/jiten/request-by-url';
 import { OpenReaderModeCommand } from '@shared/messages/foreground/open-reader-mode.command';
 import { ParsePageCommand } from '@shared/messages/foreground/parse-page.command';
 import { ParseSelectionCommand } from '@shared/messages/foreground/parse-selection.command';
 import { onBroadcastMessage } from '@shared/messages/receiving/on-broadcast-message';
-import { playAudio, stopAudio } from '@shared/tts/audio';
 import { DEFAULT_WORD_STYLE_CONFIG } from '@shared/word-style/themes';
 import { AddToStudyDeckCommandHandler } from './jiten-card-actions/add-to-study-deck-command.handler';
 import { BatchReviewCommandHandler } from './jiten-card-actions/batch-review-command.handler';
@@ -40,6 +39,7 @@ import { AbortRequestCommandHandler } from './parser/abort-request-command.handl
 import { ParseCommandHandler } from './parser/parse-command.handler';
 import { ParseController } from './parser/parse.controller';
 import { FetchPdfCommandHandler } from './pdf/fetch-pdf-command.handler';
+import { TtsController } from './tts/tts-controller';
 
 const isMobile =
   navigator.userAgent.toLowerCase().includes('android') ??
@@ -102,75 +102,27 @@ chrome.commands?.onCommand.addListener((command) => {
 
 initParsingPausedIcon();
 
-async function ensureOffscreenDocument(): Promise<void> {
-  const contexts = await chrome.runtime.getContexts({
-    contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
-  });
-
-  if (contexts.length > 0) {
-    return;
-  }
-
-  await chrome.offscreen.createDocument({
-    url: 'views/offscreen.html',
-    reasons: [chrome.offscreen.Reason.AUDIO_PLAYBACK],
-    justification: 'TTS audio playback',
-  });
-}
+const ttsController = new TtsController();
 
 runtime.onMessage.addListener(
   (
-    message: { type?: string; wordId?: number; readingIndex?: number; voice?: string },
+    message: { type?: string; wordId?: number; readingIndex?: number },
     _sender: chrome.runtime.MessageSender,
     sendResponse: (response: unknown) => void,
   ) => {
     if (message.type === 'stopTts') {
-      if (chrome.runtime.ContextType.OFFSCREEN_DOCUMENT !== undefined) {
-        void runtime.sendMessage({ type: 'stopTtsAudio' });
+      ttsController.stop();
 
-        return false;
-      } else {
-        stopAudio();
-      }
+      return false;
     }
 
     if (message.type !== 'playTts') {
       return false;
     }
 
-    (async (): Promise<{ ok: boolean; error?: string }> => {
-      const apiEndpoint = await getConfiguration('jitenApiEndpoint');
-      const baseUrl = apiEndpoint.replace(/\/api\/?$/, '');
-      const url =
-        `${baseUrl}/api/tts/word/${message.wordId}/${message.readingIndex}` +
-        `?voice=${encodeURIComponent(message.voice ?? 'female')}`;
-
-      const apiKey = await getConfiguration('jitenApiKey');
-      const headers: Record<string, string> =
-        apiKey?.length && !(await isApiTokenRejected())
-          ? { Authorization: `ApiKey ${apiKey}` }
-          : {};
-      const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
-
-      if (!response.ok) {
-        throw new Error(`TTS request failed: ${response.status}`);
-      }
-
-      const buffer = await response.arrayBuffer();
-
-      if (chrome.runtime.ContextType.OFFSCREEN_DOCUMENT !== undefined) {
-        await ensureOffscreenDocument();
-        const data = Array.from(new Uint8Array(buffer));
-
-        return runtime.sendMessage({ type: 'playTtsAudio', data });
-      } else {
-        // Offscreen document is not supported, try playing audio directly in background script.
-        await playAudio(buffer);
-
-        return { ok: true };
-      }
-    })()
-      .then((result) => sendResponse(result))
+    ttsController
+      .play(message.wordId!, message.readingIndex!)
+      .then(() => sendResponse({ ok: true }))
       .catch((err: Error) => sendResponse({ ok: false, error: err.message }));
 
     return true;
@@ -182,9 +134,13 @@ onBroadcastMessage('profileSwitched', () => {
   invalidateSetConfigurationCache();
   clearRejectedApiToken();
   invalidateStudyDecksCache();
+  ttsController.reset();
 });
 
-onBroadcastMessage('configurationUpdated', () => clearRejectedApiToken());
+onBroadcastMessage('configurationUpdated', () => {
+  clearRejectedApiToken();
+  ttsController.reset();
+});
 
 async function migrateWordStyleConfig(): Promise<void> {
   const existing = await getConfiguration('wordStyleConfig');

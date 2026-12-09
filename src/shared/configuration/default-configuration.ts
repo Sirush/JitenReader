@@ -130,6 +130,7 @@ export const DEFAULT_CONFIGURATION = Object.freeze<ConfigurationSchema>({
   disableHeadWordLink: false,
 
   ttsVoice: 'female',
+  ttsVoices: [],
   ttsAutoPlay: false,
 
   popupWidth: 350,

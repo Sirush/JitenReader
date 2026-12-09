@@ -5,6 +5,10 @@ export const transformManifest = (content, env) => {
     manifest.name = `${manifest.name} (Development)`;
   }
 
+  if (!env.youtubeTranscription) {
+    manifest.permissions = manifest.permissions.filter((permission) => permission !== 'scripting');
+  }
+
   if (env.firefox) {
     delete manifest.minimum_chrome_version;
     manifest.permissions = manifest.permissions.filter((permission) => permission !== 'offscreen');

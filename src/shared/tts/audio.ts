@@ -1,19 +1,21 @@
 let currentAudio: HTMLAudioElement | undefined;
 
-export async function playAudio(data: BufferSource): Promise<void> {
-  stopAudio(); // Stop any existing audio before playing new audio
+/** Resolves once playback starts; `onEnded` is not called for audio stopped early. */
+export async function playAudio(data: BufferSource, onEnded?: () => void): Promise<void> {
+  stopAudio();
 
-  const blob = new Blob([data]);
-  const url = URL.createObjectURL(blob);
-  const audio = new Audio(url);
+  const audio = new Audio(URL.createObjectURL(new Blob([data])));
 
   currentAudio = audio;
 
   audio.addEventListener(
     'ended',
     () => {
-      URL.revokeObjectURL(url);
-      currentAudio = undefined;
+      if (currentAudio === audio) {
+        stopAudio();
+      }
+
+      onEnded?.();
     },
     { once: true },
   );
@@ -24,6 +26,7 @@ export async function playAudio(data: BufferSource): Promise<void> {
 export function stopAudio(): void {
   if (currentAudio) {
     currentAudio.pause();
+    URL.revokeObjectURL(currentAudio.src);
     currentAudio = undefined;
   }
 }

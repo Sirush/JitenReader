@@ -15,6 +15,7 @@ import { onBroadcastMessage } from '@shared/messages/receiving/on-broadcast-mess
 import { cleanReading, getPitchDiagramData } from '@shared/pitch-accent-utils';
 import { getThemeCssVars } from '@shared/theme/get-theme-css-vars';
 import { playTts, stopTts } from '@shared/tts/play-tts';
+import { isSystemVoice } from '@shared/tts/voices';
 import { flashWords } from '../integration/flash-words';
 import { KeybindManager } from '../integration/keybind-manager';
 import { Registry } from '../integration/registry';
@@ -121,7 +122,7 @@ export class Popup {
   private _showPitchDiagrams: boolean;
   private _showDeckMembership: boolean;
   private _disableHeadWordLink: boolean;
-  private _ttsVoice: string;
+  private _ttsSystemVoice: boolean;
   private _ttsAutoPlay: boolean;
   private _lastAutoPlayKey: string;
 
@@ -277,7 +278,7 @@ export class Popup {
     this._showPitchDiagrams = await getConfiguration('showPitchDiagrams');
     this._showDeckMembership = await getConfiguration('showDeckMembership');
     this._disableHeadWordLink = await getConfiguration('disableHeadWordLink');
-    this._ttsVoice = await getConfiguration('ttsVoice');
+    this._ttsSystemVoice = isSystemVoice(await getConfiguration('ttsVoices'));
     this._ttsAutoPlay = await getConfiguration('ttsAutoPlay');
 
     this._popupWidth = await getConfiguration('popupWidth');
@@ -1170,7 +1171,11 @@ export class Popup {
     btn?.classList.add('playing');
 
     try {
-      await playTts(card.wordId, card.readingIndex, this._ttsVoice);
+      await playTts(
+        card.wordId,
+        card.readingIndex,
+        this._ttsSystemVoice ? card.spelling : undefined,
+      );
     } catch {
       /* TTS errors are non-critical */
     } finally {

@@ -124,7 +124,9 @@ export type ConfigurationSchema = {
   showDeckMembership: boolean;
   disableHeadWordLink: boolean;
 
+  /** The single voice that `ttsVoices` replaced; read only while `ttsVoices` is empty. */
   ttsVoice: string;
+  ttsVoices: string[];
   ttsAutoPlay: boolean;
 
   popupWidth: number;

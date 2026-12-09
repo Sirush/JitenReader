@@ -32,6 +32,14 @@ const styles = globSync(['src/styles/*.scss', 'src/views/**/*.scss']).reduce((cu
   });
 }, {});
 
+/** Changelog entries marked "(Firefox only)" describe features the Chrome package does not contain, so they are left out of it. */
+const withoutFirefoxOnlyLines = (content) =>
+  content
+    .toString()
+    .split('\n')
+    .filter((line) => !line.includes('(Firefox only)'))
+    .join('\n');
+
 const optionalEntries = (env) =>
   env.youtubeTranscription
     ? globSync('src/optional/youtube-transcription/entries/*.ts').reduce((curr, item) => {
@@ -78,7 +86,11 @@ export default (env = {}) => ({
     new CopyPlugin({
       patterns: [
         { from: 'assets', to: 'assets' },
-        { from: 'src/views/*.html', to: 'views/[name][ext]' },
+        {
+          from: 'src/views/*.html',
+          to: 'views/[name][ext]',
+          transform: (content) => (env.firefox ? content : withoutFirefoxOnlyLines(content)),
+        },
         { from: 'node_modules/pdfjs-dist/build/pdf.min.mjs', to: 'vendor/pdf.min.mjs' },
         { from: 'node_modules/pdfjs-dist/build/pdf.worker.min.mjs', to: 'vendor/pdf.worker.min.mjs' },
         { from: 'node_modules/pdfjs-dist/cmaps', to: 'vendor/cmaps' },
