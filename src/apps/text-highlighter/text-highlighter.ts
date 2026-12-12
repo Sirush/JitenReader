@@ -728,7 +728,7 @@ export class TextHighlighter extends BaseTextHighlighter {
   }
 
   /**
-   * Split ruby elements that contain fragments belonging to multiple tokens.
+   * Split ruby elements that contain fragments belonging to multiple tokens, or to one token and unparsed text.
    * Without this, only the first token's attributes get applied to the shared ruby element
    * and subsequent tokens are silently dropped.
    */
@@ -758,8 +758,22 @@ export class TextHighlighter extends BaseTextHighlighter {
       }
     }
 
+    const partlyUnparsedRubies = new Set<Element>();
+
+    for (const [fragment, tokens] of this._fragmentToTokensMap) {
+      if (tokens.length || !fragment.hasRuby || !fragment.node.data.trim()) {
+        continue;
+      }
+
+      const rubyEl = fragment.rubyElement ?? this.findParent(fragment.node, 'RUBY');
+
+      if (rubyEl) {
+        partlyUnparsedRubies.add(rubyEl);
+      }
+    }
+
     for (const [rubyEl, tokens] of rubyToTokens) {
-      if (tokens.size <= 1) {
+      if (tokens.size <= 1 && !partlyUnparsedRubies.has(rubyEl)) {
         continue;
       }
 
@@ -956,6 +970,7 @@ export class TextHighlighter extends BaseTextHighlighter {
     });
   }
 
+  /** Drops the empty text node a token leaves where it started its text node; kept in a group it would mark that ruby as unparsed. */
   private splitRubyForTokens(rubyEl: Element, tokens: Set<JitenToken>): void {
     const parent = rubyEl.parentNode;
 
@@ -980,28 +995,44 @@ export class TextHighlighter extends BaseTextHighlighter {
     type NodeGroup = { token: JitenToken | null; nodes: Node[] };
 
     const groups: NodeGroup[] = [];
+    const leadingNodes: Node[] = [];
+    const emptyNodes: Text[] = [];
     let current: NodeGroup | null = null;
 
-    for (const child of Array.from(rubyEl.childNodes)) {
-      if (child instanceof Text || child instanceof CDATASection) {
-        const token = nodeToToken.get(child) ?? null;
-
-        if (current?.token !== token) {
-          current = { token, nodes: [] };
-          groups.push(current);
-        }
-
-        current.nodes.push(child);
-      } else if (child instanceof Element && (child.tagName === 'RT' || child.tagName === 'RP')) {
-        current?.nodes.push(child);
-      } else {
-        current?.nodes.push(child);
+    for (const child of Array.from(rubyEl.children)) {
+      if (this.isRubyBase(child)) {
+        this.splitRubyBaseElement(child, nodeToToken);
       }
+    }
+
+    for (const child of Array.from(rubyEl.childNodes)) {
+      if (child instanceof Text && !child.data) {
+        emptyNodes.push(child);
+
+        continue;
+      }
+
+      if (!this.isRubyBase(child)) {
+        (current?.nodes ?? leadingNodes).push(child);
+
+        continue;
+      }
+
+      const token = this.findRubyBaseToken(child, nodeToToken);
+
+      if (current?.token !== token) {
+        current = { token, nodes: leadingNodes.splice(0) };
+        groups.push(current);
+      }
+
+      current.nodes.push(child);
     }
 
     if (groups.length <= 1) {
       return;
     }
+
+    emptyNodes.forEach((node) => node.remove());
 
     for (const group of groups) {
       const newRuby = document.createElement('ruby');
@@ -1022,5 +1053,60 @@ export class TextHighlighter extends BaseTextHighlighter {
 
       fragment.rubyElement = this.findParent(fragment.node, 'RUBY') ?? undefined;
     }
+  }
+
+  /** Ruby text, fallback parentheses and whitespace between them stay with the base before them. */
+  private isRubyBase(node: Node): boolean {
+    if (node instanceof Text || node instanceof CDATASection) {
+      return node.data.trim().length > 0;
+    }
+
+    return node instanceof Element && node.tagName !== 'RT' && node.tagName !== 'RP';
+  }
+
+  /** Gives each token of a wrapped base (rb, span) its own copy of the wrapper, since a group can only take whole children of the ruby. */
+  private splitRubyBaseElement(base: Element, nodeToToken: Map<Node, JitenToken>): void {
+    const texts = Array.from(base.childNodes);
+
+    if (!texts.every((node): node is Text => node instanceof Text)) {
+      return;
+    }
+
+    let target = base;
+    let targetToken: JitenToken | null | undefined;
+
+    for (const text of texts) {
+      if (!text.data) {
+        text.remove();
+
+        continue;
+      }
+
+      const token = nodeToToken.get(text) ?? null;
+
+      if (targetToken !== undefined && targetToken !== token) {
+        const copy = target.cloneNode(false) as Element;
+
+        copy.removeAttribute('id');
+        target.after(copy);
+        target = copy;
+      }
+
+      if (target !== base) {
+        target.append(text);
+      }
+
+      targetToken = token;
+    }
+  }
+
+  private findRubyBaseToken(base: Node, nodeToToken: Map<Node, JitenToken>): JitenToken | null {
+    for (const [node, token] of nodeToToken) {
+      if (base.contains(node)) {
+        return token;
+      }
+    }
+
+    return null;
   }
 }

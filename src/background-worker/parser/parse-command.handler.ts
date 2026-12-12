@@ -2,7 +2,7 @@ import { getConfiguration } from '@shared/configuration/get-configuration';
 import { openOptionsPage } from '@shared/extension/open-options-page';
 import { MessageSender } from '@shared/extension/types';
 import { isApiTokenRejected } from '@shared/jiten/request-by-url';
-import { ParseCommand } from '@shared/messages/background/parse.command';
+import { ParseCommand, ParseSequenceData } from '@shared/messages/background/parse.command';
 import { ToastCommand } from '@shared/messages/foreground/toast.command';
 import { BackgroundCommandHandler } from '../lib/background-command-handler';
 import { ParseController } from './parse.controller';
@@ -24,10 +24,7 @@ export class ParseCommandHandler extends BackgroundCommandHandler<ParseCommand> 
     super();
   }
 
-  public async handle(
-    sender: MessageSender,
-    data: [sequenceId: number, text: string][],
-  ): Promise<void> {
+  public async handle(sender: MessageSender, data: ParseSequenceData[]): Promise<void> {
     const jitenApiKey = await getConfiguration('jitenApiKey');
 
     if (!jitenApiKey?.length) {

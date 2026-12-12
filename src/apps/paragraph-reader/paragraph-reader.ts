@@ -24,9 +24,11 @@ export class ParagraphReader extends BaseParagraphReader {
   ]);
 
   private _styleCache = new Map<Element, CSSStyleDeclaration>();
+  private _rubyBase?: { fragments: Fragment[]; index: number };
 
   public read(): Paragraph[] {
     this._styleCache = new Map();
+    this._rubyBase = undefined;
 
     if (this.collapseWhitespace) {
       this.splitTextNodesAtWhitespace(this.node);
@@ -68,7 +70,13 @@ export class ParagraphReader extends BaseParagraphReader {
 
     breakIfBlock();
 
-    if (display === 'none' || display === 'ruby-text' || filter?.(node) === false) {
+    if (display === 'ruby-text') {
+      this.readFurigana(fragments, node);
+
+      return offset;
+    }
+
+    if (display === 'none' || filter?.(node) === false) {
       return offset;
     }
 
@@ -82,9 +90,12 @@ export class ParagraphReader extends BaseParagraphReader {
       );
     }
 
+    const outerRubyBase = this._rubyBase;
+
     if (display === 'ruby') {
       hasRuby = true;
       currentRubyElement = node as Element;
+      this._rubyBase = { fragments, index: fragments.length };
     }
 
     for (const child of node.childNodes) {
@@ -99,11 +110,34 @@ export class ParagraphReader extends BaseParagraphReader {
       );
     }
 
+    if (display === 'ruby') {
+      this._rubyBase = outerRubyBase;
+    }
+
     if (display === 'block') {
       breakIfBlock();
     }
 
     return offset;
+  }
+
+  /** Pairs a ruby text with the fragments read since the ruby opened or its previous ruby text closed, so mono ruby yields one reading per base. */
+  protected readFurigana(fragments: Fragment[], rubyText: Element | Node): void {
+    const base = this._rubyBase;
+
+    if (base?.fragments !== fragments) {
+      return;
+    }
+
+    const first = fragments[base.index];
+    const last = fragments[fragments.length - 1];
+    const reading = rubyText.textContent?.trim();
+
+    base.index = fragments.length;
+
+    if (first && reading) {
+      last.furigana = { reading, baseStart: first.start };
+    }
   }
 
   protected breakParagraph(paragraphs: Paragraph[], fragments: Fragment[]): number {

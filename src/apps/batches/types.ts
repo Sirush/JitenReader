@@ -8,6 +8,8 @@ export type Fragment = {
   length: number;
   hasRuby: boolean;
   rubyElement?: Element;
+  /** The page's own reading for the text from baseStart to this fragment's end. */
+  furigana?: { reading: string; baseStart: number };
 };
 export type Paragraph = Fragment[];
 

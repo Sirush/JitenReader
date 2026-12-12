@@ -1,6 +1,7 @@
+import { toSourceSpan } from '@shared/jiten/furigana';
 import { parse } from '@shared/jiten/parse';
 import { JitenCard, JitenRawVocabulary, JitenToken, JitenRuby } from '@shared/jiten/types';
-import { Batch } from './parser.types';
+import { Batch, Handle } from './parser.types';
 import { getPitchClass } from './pitch-accent-utils';
 
 type PrefixReadings = readonly [prefix: string, reading: string][];
@@ -47,16 +48,40 @@ export class Parser {
 
   public async parse(): Promise<void> {
     const paragraphs = this.batch.strings;
-    const { tokens, vocabulary } = await parse(paragraphs, { failFastOnRateLimit: true });
+    const { handles } = this.batch;
+    const { tokens, vocabulary } = await parse(
+      handles.map((handle) => handle.annotated.text),
+      { failFastOnRateLimit: true },
+    );
 
     const cards = this.vocabToCard(vocabulary);
-    const parsedTokens = this.parseTokens(tokens, cards, vocabulary, paragraphs);
+    const sourceTokens = tokens.map((group, i) => this.locateInSource(group, handles[i]));
+    const parsedTokens = this.parseTokens(sourceTokens, cards, vocabulary, paragraphs);
 
     this.addSentenceInfo(paragraphs, parsedTokens);
 
     for (const [i, handle] of this.batch.handles.entries()) {
       handle.resolve(parsedTokens[i]);
     }
+  }
+
+  /** The API's offsets index the annotated text it was sent; everything downstream indexes the page text. */
+  private locateInSource(tokens: JitenToken[], { annotated }: Handle): JitenToken[] {
+    if (!annotated.sourceOffsets) {
+      return tokens;
+    }
+
+    return tokens.flatMap((token) => {
+      const span = toSourceSpan(annotated, token.start, token.end);
+
+      if (!span) {
+        return [];
+      }
+
+      const [start, end] = span;
+
+      return [{ ...token, start, end, length: end - start }];
+    });
   }
 
   private extractRubiesFromAnnotated(input: string): JitenRuby[] {

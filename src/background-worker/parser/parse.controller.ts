@@ -1,6 +1,8 @@
 import { MessageSender } from '@shared/extension/types';
+import { annotateFurigana, FuriganaHint } from '@shared/jiten/furigana';
 import { RateLimitedError } from '@shared/jiten/rate-limited-error';
 import { JitenToken } from '@shared/jiten/types';
+import { ParseSequenceData } from '@shared/messages/background/parse.command';
 import { SequenceAbortedCommand } from '@shared/messages/foreground/sequence-aborted.command';
 import { SequenceErrorCommand } from '@shared/messages/foreground/sequence-error.command';
 import { SequenceSuccessCommand } from '@shared/messages/foreground/sequence-success.command';
@@ -27,8 +29,10 @@ export class ParseController {
     this._pending.delete(this.getKey(sender, sequenceId));
   }
 
-  public parseSequences(sender: MessageSender, data: [sequenceId: number, text: string][]): void {
-    const handles = data.map(([sequenceId, text]) => this.createHandle(sender, sequenceId, text));
+  public parseSequences(sender: MessageSender, data: ParseSequenceData[]): void {
+    const handles = data.map(([sequenceId, text, furigana]) =>
+      this.createHandle(sender, sequenceId, text, furigana),
+    );
 
     if (this.getPauseRemaining() > MAX_PAUSE_MS) {
       this.cancel(handles);
@@ -40,12 +44,20 @@ export class ParseController {
     this.scheduleDispatch();
   }
 
-  private createHandle(sender: MessageSender, sequenceId: number, text: string): Handle {
+  private createHandle(
+    sender: MessageSender,
+    sequenceId: number,
+    text: string,
+    furigana?: FuriganaHint[],
+  ): Handle {
+    const annotated = annotateFurigana(text, furigana);
+
     return {
       sequenceId,
       sender,
       text,
-      length: new TextEncoder().encode(text).length + 7,
+      annotated,
+      length: new TextEncoder().encode(annotated.text).length + 7,
       resolve: (tokens: JitenToken[]): void =>
         this.reply(sender, new SequenceSuccessCommand(sequenceId, tokens)),
       reject: (error: Error): void =>

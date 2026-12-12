@@ -1,7 +1,8 @@
 import { displayToast } from '@shared/dom/display-toast';
 import { CONNECTION_ERROR_MESSAGES } from '@shared/jiten/connection-errors';
+import { FuriganaHint } from '@shared/jiten/furigana';
 import { JitenToken } from '@shared/jiten/types';
-import { ParseCommand } from '@shared/messages/background/parse.command';
+import { ParseCommand, ParseSequenceData } from '@shared/messages/background/parse.command';
 import { pageEvents } from '../integration/page-events';
 import { Registry } from '../integration/registry';
 import { Canceled } from '../sequence/canceled';
@@ -53,13 +54,20 @@ export class BatchController {
   public parseBatches(afterSend?: () => void): void {
     const batches = Array.from(this._pendingBatches.values());
     const sequences = batches.flatMap((b) => b);
-    const sequenceData = sequences.map(
-      (s) => [s.sequenceId, s.data.map((f) => f.node.data).join('')] as [number, string],
-    );
+    const sequenceData = sequences.map((s) => this.toSequenceData(s.sequenceId, s.data));
 
     new ParseCommand(sequenceData).send(afterSend);
 
     this._pendingBatches.clear();
+  }
+
+  private toSequenceData(sequenceId: number, paragraph: Paragraph): ParseSequenceData {
+    const text = paragraph.map((fragment) => fragment.node.data).join('');
+    const furigana = paragraph.flatMap(({ furigana, end }): FuriganaHint[] =>
+      furigana ? [[furigana.baseStart, end, furigana.reading]] : [],
+    );
+
+    return furigana.length ? [sequenceId, text, furigana] : [sequenceId, text];
   }
 
   private prepareNode(
