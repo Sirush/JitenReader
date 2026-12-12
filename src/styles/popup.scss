@@ -364,7 +364,7 @@
   top: 0;
   left: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   background-color: rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: center;
@@ -372,14 +372,18 @@
   z-index: 2147483647;
 
   #deck-picker-dialog {
+    display: flex;
+    flex-direction: column;
     background-color: map.get(colors.$colors, background-color);
     border-radius: 0.5em;
     padding: 1em;
     min-width: 200px;
-    max-width: 300px;
+    max-width: min(300px, calc(100vw - 4em));
+    max-height: calc(100dvh - 4em);
     box-shadow: 5px 5px 15px 0px rgba(0, 0, 0, 0.5);
 
     #deck-picker-title {
+      flex: 0 0 auto;
       color: map.get(colors.$colors, text-color);
       margin: 0 0 0.75em 0;
       font-size: 0.9em;
@@ -387,19 +391,28 @@
     }
 
     #deck-picker-list {
+      $deck-color: var(--jiten-accent, #D8B9FA);
+
       display: flex;
       flex-direction: column;
       gap: 0.4em;
-
-      $deck-color: var(--jiten-accent, #D8B9FA);
+      min-height: 0;
+      margin-right: -0.5em;
+      padding-right: 0.5em;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, $deck-color 45%, #171717) transparent;
 
       a.outline {
+        flex: 0 0 auto;
         font-size: 0.8em;
         padding: 0.5em 0.8em;
         border-radius: 4px;
         font-weight: 500;
         cursor: pointer;
         text-align: left;
+        overflow-wrap: anywhere;
         transition: background-color 0.15s ease, border-color 0.15s ease;
         color: $deck-color;
         border-color: color-mix(in srgb, $deck-color 35%, #171717);
