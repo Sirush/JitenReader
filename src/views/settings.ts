@@ -18,6 +18,7 @@ import { ConfigurationUpdatedCommand } from '@shared/messages/broadcast/configur
 import { ProfileSwitchedCommand } from '@shared/messages/broadcast/profile-switched.command';
 import { onBroadcastMessage } from '@shared/messages/receiving/on-broadcast-message';
 import { getThemeCssVars } from '@shared/theme/get-theme-css-vars';
+import { addDeckBorders } from '@shared/word-style/add-deck-borders';
 import { HTMLFeaturesInputElement } from './elements/html-features-input-element';
 import { HTMLKeybindInputElement } from './elements/html-keybind-input-element';
 import { HTMLMiningInputElement } from './elements/html-mining-input-element';
@@ -307,6 +308,7 @@ withElement('#import-settings', (button) => {
 
       await chrome.storage.local.clear();
       await chrome.storage.local.set({ ...data, ...clipboardLines });
+      await addDeckBorders();
 
       const activeProfileId = await getActiveProfileId();
 

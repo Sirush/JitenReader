@@ -1,5 +1,3 @@
-@use 'variables/_colors' as colors;
-
 .jiten-word {
   margin-inline: 0.5px;
 }
@@ -117,14 +115,6 @@ a.jiten-word:not(.unparsed)::after {
 .ttsu-parser .book-content--writing-vertical-rl .jiten-word:not(.unparsed).hovered {
   background-position: left top;
   background-size: max(1px, 0.07em) 100%;
-}
-
-// Default, user-overridable styling for words already in a study deck (one per deck type).
-// Any styling configured through the word-style settings wins (it is emitted with !important).
-@each $cls, $color in colors.$deck-types {
-  .jiten-word.#{$cls} {
-    border-bottom: 2px dotted $color;
-  }
 }
 
 // Transient feedback flashes for batch review (green) and auto-fail on dwell (red).

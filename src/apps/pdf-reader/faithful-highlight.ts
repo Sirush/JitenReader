@@ -6,8 +6,13 @@ import { Effect, WordStyleConfig } from '@shared/word-style/types';
 // user's word-style config uses for that state (text colour, background, underline, border…). We emit
 // our own translucent box (with !important) rather than relying on the config's raw effect so the
 // opacity is consistent and every coloured state gets a box — even ones configured as text colour.
+// Bottom borders show over the canvas as they are; a box would hide the word's own state colour.
 const stateColour = (effects: Effect[]): string | undefined => {
   for (const effect of effects) {
+    if (effect.type === 'border' && effect.side === 'bottom') {
+      continue;
+    }
+
     if ('colour' in effect && effect.colour) {
       return effect.colour;
     }

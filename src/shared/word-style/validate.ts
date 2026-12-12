@@ -82,6 +82,7 @@ function validateEffect(raw: unknown): Effect | null {
         width: clamp(raw.width, BOUNDS.borderWidth.min, BOUNDS.borderWidth.max),
         style: raw.style as Effect & { type: 'border' } extends { style: infer S } ? S : never,
         radius: clamp(raw.radius, BOUNDS.borderRadius.min, BOUNDS.borderRadius.max),
+        side: raw.side === 'bottom' ? 'bottom' : 'all',
       };
 
     case 'shadow':

@@ -2,6 +2,7 @@ import { displayToast } from '@shared/dom/display-toast';
 import { getStyleUrl } from '@shared/extension/get-style-url';
 import {
   BOUNDS,
+  BORDER_SIDES,
   BORDER_STYLES,
   EFFECT_LABELS,
   EFFECT_TYPES,
@@ -743,11 +744,27 @@ export class HTMLWordStyleEditorElement extends HTMLElement {
           }),
         );
         container.appendChild(
-          this._rangeInput('Radius', effect.radius, BOUNDS.borderRadius, (v) => {
-            (this._config.states[stateKey].effects[index] as typeof effect).radius = v;
-            onUpdate();
-          }),
+          this._selectInput(
+            'Side',
+            effect.side ?? 'all',
+            BORDER_SIDES as unknown as string[],
+            (v) => {
+              (this._config.states[stateKey].effects[index] as typeof effect).side =
+                v as typeof effect.side;
+              onUpdate();
+              this._rebuildState(stateKey);
+            },
+          ),
         );
+
+        if (effect.side !== 'bottom') {
+          container.appendChild(
+            this._rangeInput('Radius', effect.radius, BOUNDS.borderRadius, (v) => {
+              (this._config.states[stateKey].effects[index] as typeof effect).radius = v;
+              onUpdate();
+            }),
+          );
+        }
 
         break;
 

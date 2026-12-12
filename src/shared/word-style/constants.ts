@@ -54,6 +54,7 @@ export const BOUNDS = {
 } as const;
 
 export const UNDERLINE_STYLES = ['solid', 'dashed', 'dotted', 'wavy'] as const;
-export const BORDER_STYLES = ['solid', 'dashed'] as const;
+export const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const;
+export const BORDER_SIDES = ['all', 'bottom'] as const;
 export const FONT_WEIGHTS = ['normal', 'bold'] as const;
 export const FONT_STYLES = ['normal', 'italic'] as const;

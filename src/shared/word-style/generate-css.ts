@@ -79,6 +79,12 @@ function generateEffectCSS(effects: Effect[]): {
       }
 
       case 'border':
+        if (effect.side === 'bottom') {
+          normal.push(`border-bottom: ${effect.width}px ${effect.style} ${effect.colour};`);
+
+          break;
+        }
+
         normal.push(`border: ${effect.width}px ${effect.style} ${effect.colour} !important;`);
         normal.push(`border-radius: ${effect.radius}px !important;`);
 

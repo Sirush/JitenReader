@@ -16,6 +16,8 @@ import { OpenReaderModeCommand } from '@shared/messages/foreground/open-reader-m
 import { ParsePageCommand } from '@shared/messages/foreground/parse-page.command';
 import { ParseSelectionCommand } from '@shared/messages/foreground/parse-selection.command';
 import { onBroadcastMessage } from '@shared/messages/receiving/on-broadcast-message';
+import { addDeckBorders } from '@shared/word-style/add-deck-borders';
+import { clearPresetRedundantStyle } from '@shared/word-style/clear-preset-redundant-style';
 import { DEFAULT_WORD_STYLE_CONFIG } from '@shared/word-style/themes';
 import { AddToStudyDeckCommandHandler } from './jiten-card-actions/add-to-study-deck-command.handler';
 import { BatchReviewCommandHandler } from './jiten-card-actions/batch-review-command.handler';
@@ -155,12 +157,15 @@ async function migrateWordStyleConfig(): Promise<void> {
 addInstallListener(async ({ reason }) => {
   if (reason === 'install') {
     await migrateToProfiles();
+    await addDeckBorders();
     await openOptionsPage();
   }
 
   if (reason === 'update') {
     await migrateToProfiles();
     await migrateWordStyleConfig();
+    await clearPresetRedundantStyle();
+    await addDeckBorders();
 
     const skipReleaseNotes = await getConfiguration('skipReleaseNotes');
 
